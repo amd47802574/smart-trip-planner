@@ -1,0 +1,22 @@
+server:
+  port: 9091
+
+spring:
+  application:
+    name: zhilv-yuntu-knowledge-service
+  mvc:
+    view:
+      prefix: /WEB-INF/jsp/
+      suffix: .jsp
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
+knowledge:
+  # 用户上传攻略持久化目录（与源码内置 data 分离）
+  user-data-dir: ../ai_service/user_data
+  # 内置初始攻略目录（只读展示）
+  builtin-data-dir: ../ai_service/data
+  # Python AI 服务地址，用于向量入库 / 重建
+  python-backend-url: http://localhost:9000

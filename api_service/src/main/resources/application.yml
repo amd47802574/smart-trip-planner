@@ -1,0 +1,33 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: zhilv-yuntu-api-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 15000
+            read-timeout: 300000
+          ai-service:
+            connect-timeout: 15000
+            read-timeout: 300000
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/zhilv_yuntu?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    date-format: yyyy-MM-dd
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+# Python AI Service Configuration
+ai-service:
+  base-url: http://localhost:9000

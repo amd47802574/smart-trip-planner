@@ -1,0 +1,14 @@
+@echo off
+REM ================================================
+REM 启动命令 - Windows 环境
+REM ================================================
+REM 1. 激活虚拟环境
+REM 2. 启动 FastAPI 服务
+
+REM 激活 Python 虚拟环境
+.venv\Scripts\activate
+
+REM 启动 FastAPI 服务器
+REM --host 0.0.0.0: 允许外部访问
+REM --port 9000: 监听端口
+uvicorn app.api.main:app --host 0.0.0.0 --port 9000

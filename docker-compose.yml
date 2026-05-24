@@ -1,0 +1,105 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: zhilv-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_DATABASE: zhilv_yuntu
+    ports:
+      - '3306:3306'
+    volumes:
+      - ./api_service/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - mysql_data:/var/lib/mysql
+    networks:
+      - zhilv-network
+
+  redis:
+    image: redis:alpine
+    container_name: zhilv-redis
+    restart: always
+    networks:
+      - zhilv-network
+
+  ai-service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: zhilv-ai-service
+    restart: always
+    env_file:
+      - ./ai_service/.env
+    environment:
+      - REDIS_ENABLED=true
+      - REDIS_URL=redis://redis:6379/0
+      - CHROMA_DB_DIR=db/chroma_db
+    volumes:
+      - ./ai_service/db:/app/db
+      - ./ai_service/user_data:/app/user_data
+      - ./ai_service/data:/app/data
+    networks:
+      - zhilv-network
+    depends_on:
+      - redis
+
+  api-service:
+    build:
+      context: ./api_service
+      dockerfile: Dockerfile
+    container_name: zhilv-api-service
+    restart: always
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/zhilv_yuntu?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD:-123456}
+      - AI_SERVICE_BASE_URL=http://ai-service:9000
+    ports:
+      - '9090:9090'
+    networks:
+      - zhilv-network
+    depends_on:
+      - mysql
+      - ai-service
+
+  knowledge-service:
+    build:
+      context: ./knowledge_service
+      dockerfile: Dockerfile
+    container_name: zhilv-knowledge-service
+    restart: always
+    environment:
+      - KNOWLEDGE_PYTHON_BACKEND_URL=http://ai-service:9000
+      - KNOWLEDGE_USER_DATA_DIR=/app/user_data
+      - KNOWLEDGE_BUILTIN_DATA_DIR=/app/data
+    volumes:
+      - ./ai_service/user_data:/app/user_data
+      - ./ai_service/data:/app/data
+    ports:
+      - '9091:9091'
+    networks:
+      - zhilv-network
+    depends_on:
+      - ai-service
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: zhilv-frontend
+    restart: always
+    ports:
+      - '80:80'
+    networks:
+      - zhilv-network
+    depends_on:
+      - api-service
+
+networks:
+  zhilv-network:
+    driver: bridge
+
+volumes:
+  mysql_data:

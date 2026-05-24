@@ -1,0 +1,43 @@
+# Git
+.git
+.gitignore
+
+# Docker
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# Logs
+*.log
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*.iml
+*.ipr
+*.iws
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend
+**/node_modules/
+**/dist/
+frontend/.env
+
+# Java (api_service & knowledge_service)
+**/target/
+!**/target/*.jar
+**/*.class
+**/*.jar.original
+
+# Python (ai_service)
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+ai_service/.env
+ai_service/db/
