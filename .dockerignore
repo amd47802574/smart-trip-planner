@@ -1,6 +1,7 @@
 # Git
 .git
 .gitignore
+.tech_analysis.md
 
 # Docker
 docker-compose.yml

@@ -43,6 +43,15 @@
 
 ### 1. 使用 Docker Compose 启动（推荐）
 
+#### 方法 A：一键部署脚本（推荐）
+
+```bash
+cd smart-trip-planner
+bash deploy.sh
+```
+
+#### 方法 B：手动启动
+
 确保已安装 Docker 和 Docker Compose。
 
 ```bash
@@ -52,7 +61,10 @@ cp ai_service/.env.example ai_service/.env
 cp frontend/.env.example frontend/.env
 
 # 2. 一键启动所有服务
-docker-compose up -d
+docker compose up -d --build
+
+# 3. 初始化 RAG 向量库
+docker compose exec ai-service python scripts/ingest_data.py
 ```
 
 启动后：
