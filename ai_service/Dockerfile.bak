@@ -1,0 +1,32 @@
+FROM python:3.10-slim
+
+# 替换 Debian 国内清华源，大幅提速
+RUN sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true \
+    && sed -i 's/security.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true \
+    && sed -i 's/deb.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list \
+    && sed -i 's/security.debian.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list
+
+WORKDIR /app
+
+# 安装 C++ 编译环境以及 SQLite3 的依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    python3-dev \
+    sqlite3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# 复制依赖文件并安装 Python 包（构建阶段一次性安装，容器启动不再执行 pip install）
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 复制项目代码
+COPY . .
+
+# 创建持久化数据库存储目录
+RUN mkdir -p db
+
+# 暴露 FastAPI 运行端口
+EXPOSE 9000
+
+# 启动服务
+CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "9000"]

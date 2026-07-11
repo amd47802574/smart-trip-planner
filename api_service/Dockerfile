@@ -1,20 +1,7 @@
-FROM maven:3.8.5-openjdk-17-slim AS build
-WORKDIR /app
+ARG REGISTRY_MIRROR=docker.m.daocloud.io
+FROM ${REGISTRY_MIRROR}/maven:3.9-eclipse-temurin-17 AS build
 
-# 使用阿里云 Maven 镜像加速
-RUN mkdir -p /root/.m2 && \
-    echo '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0" \
-    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" \
-    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd"> \
-    <mirrors> \
-        <mirror> \
-            <id>aliyunmaven</id> \
-            <mirrorOf>*</mirrorOf> \
-            <name>阿里云公共仓库</name> \
-            <url>https://maven.aliyun.com/repository/public</url> \
-        </mirror> \
-    </mirrors> \
-</settings>' > /root/.m2/settings.xml
+WORKDIR /app
 
 COPY pom.xml .
 RUN mvn dependency:go-offline -B
@@ -22,7 +9,9 @@ RUN mvn dependency:go-offline -B
 COPY src ./src
 RUN mvn clean package -DskipTests
 
-FROM openjdk:17-jdk-slim
+ARG REGISTRY_MIRROR=docker.m.daocloud.io
+FROM ${REGISTRY_MIRROR}/eclipse-temurin:17-jre
+
 WORKDIR /app
 
 COPY --from=build /app/target/*.jar app.jar

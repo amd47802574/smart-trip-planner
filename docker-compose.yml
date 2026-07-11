@@ -1,25 +1,32 @@
-version: '3.8'
-
 services:
   mysql:
-    image: mysql:8.0
+    image: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}/mysql:8.0
     container_name: zhilv-mysql
-    restart: always
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
       MYSQL_DATABASE: zhilv_yuntu
+      TZ: Asia/Shanghai
     ports:
-      - '3306:3306'
+      - '3307:3306'
     volumes:
-      - ./api_service/init.sql:/docker-entrypoint-initdb.d/init.sql
       - mysql_data:/var/lib/mysql
+      - ./api_service/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - zhilv-network
 
   redis:
-    image: redis:alpine
+    image: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}/redis:7-alpine
     container_name: zhilv-redis
-    restart: always
+    restart: unless-stopped
+    ports:
+      - '6380:6379'
     networks:
       - zhilv-network
 
@@ -27,79 +34,110 @@ services:
     build:
       context: ./ai_service
       dockerfile: Dockerfile
-    container_name: zhilv-ai-service
-    restart: always
-    env_file:
-      - ./ai_service/.env
-    environment:
-      - REDIS_ENABLED=true
-      - REDIS_URL=redis://redis:6379/0
-      - CHROMA_DB_DIR=db/chroma_db
+      args:
+        REGISTRY_MIRROR: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}
+    container_name: zhilv-python-backend
+    restart: unless-stopped
     volumes:
-      - ./ai_service/db:/app/db
       - ./ai_service/user_data:/app/user_data
       - ./ai_service/data:/app/data
+      - ./ai_service/db:/app/db
+    environment:
+      - TZ=Asia/Shanghai
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai_compatible}
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-qwen-max}
+      - LLM_BASE_URL=${LLM_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      - LLM_TIMEOUT_SECONDS=120
+      - LLM_MAX_RETRIES=2
+      - CHROMA_DB_DIR=db/chroma_db
+      - CHROMA_COLLECTION_NAME=travel_guides
+      - EMBEDDING_MODEL=text-embedding-v4
+      - EMBEDDING_BATCH_SIZE=10
+      - REDIS_ENABLED=true
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_KEY_PREFIX=trip_planner
+      - REDIS_DEFAULT_TTL_SECONDS=1800
+      - REDIS_WEATHER_TTL_SECONDS=1800
+      - REDIS_MAP_TTL_SECONDS=86400
+      - REDIS_RAG_TTL_SECONDS=21600
+      - AMAP_API_KEY=${AMAP_API_KEY:-}
+      - AMAP_BASE_URL=https://restapi.amap.com/v3
+      - AMAP_DEFAULT_CITY=
+      - AMAP_TIMEOUT_SECONDS=20
+      - ENABLE_AMAP_ENRICHMENT=${ENABLE_AMAP_ENRICHMENT:-false}
+    ports:
+      - '9000:9000'
     networks:
       - zhilv-network
-    depends_on:
-      - redis
 
   api-service:
     build:
       context: ./api_service
       dockerfile: Dockerfile
-    container_name: zhilv-api-service
-    restart: always
+      args:
+        REGISTRY_MIRROR: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}
+    container_name: zhilv-java-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
     environment:
-      - SPRING_PROFILES_ACTIVE=docker
-      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/zhilv_yuntu?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-      - SPRING_DATASOURCE_USERNAME=root
-      - SPRING_DATASOURCE_PASSWORD=${MYSQL_ROOT_PASSWORD:-123456}
-      - AI_SERVICE_BASE_URL=http://ai-service:9000
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/zhilv_yuntu?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      AI_SERVICE_BASE_URL: http://ai-service:9000
     ports:
       - '9090:9090'
     networks:
       - zhilv-network
-    depends_on:
-      - mysql
-      - ai-service
 
   knowledge-service:
     build:
       context: ./knowledge_service
       dockerfile: Dockerfile
+      args:
+        REGISTRY_MIRROR: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}
     container_name: zhilv-knowledge-service
-    restart: always
+    restart: unless-stopped
+    depends_on:
+      - ai-service
     environment:
+      - KNOWLEDGE_USER_DATA_DIR=/data/user_data
+      - KNOWLEDGE_BUILTIN_DATA_DIR=/data/builtin
       - KNOWLEDGE_PYTHON_BACKEND_URL=http://ai-service:9000
-      - KNOWLEDGE_USER_DATA_DIR=/app/user_data
-      - KNOWLEDGE_BUILTIN_DATA_DIR=/app/data
     volumes:
-      - ./ai_service/user_data:/app/user_data
-      - ./ai_service/data:/app/data
+      - ./ai_service/user_data:/data/user_data
+      - ./ai_service/data:/data/builtin
     ports:
       - '9091:9091'
     networks:
       - zhilv-network
-    depends_on:
-      - ai-service
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        REGISTRY_MIRROR: ${DOCKER_REGISTRY_MIRROR:-docker.m.daocloud.io}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_API_PREFIX: ${VITE_API_PREFIX:-/api}
+        VITE_AMAP_JS_KEY: ${VITE_AMAP_JS_KEY:-}
     container_name: zhilv-frontend
-    restart: always
-    ports:
-      - '80:80'
-    networks:
-      - zhilv-network
+    restart: unless-stopped
     depends_on:
       - api-service
+    ports:
+      - '8081:80'
+    networks:
+      - zhilv-network
+
+volumes:
+  mysql_data:
 
 networks:
   zhilv-network:
     driver: bridge
-
-volumes:
-  mysql_data:

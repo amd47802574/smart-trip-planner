@@ -2,7 +2,7 @@
 REM ================================================
 REM 启动命令 - Windows 环境
 REM ================================================
-REM 1. 激活虚拟环境
+REM 1. 激活虚拟环境（首次使用需先执行：python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt）
 REM 2. 启动 FastAPI 服务
 
 REM 激活 Python 虚拟环境

@@ -1,0 +1,17 @@
+target/
+!target/*.jar
+*.class
+*.log
+*.jar.original
+
+.idea/
+*.iml
+*.ipr
+*.iws
+
+.git/
+.gitignore
+
+README.md
+
+.env
